@@ -10,7 +10,11 @@ use App\Models\Setting;
 use App\Models\Transaction;
 use App\Services\Session\PaymentSettlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Symfony\Component\Process\Process;
 
 uses(RefreshDatabase::class);
 
@@ -301,4 +305,88 @@ test('payment creation endpoint applies a per-client rate limit', function () {
 
     $this->postJson(route('customer.payment.store', ['token' => $machine->qr_token]), [])
         ->assertTooManyRequests();
+});
+
+test('simultaneous duplicate webhooks are stored and settled only once', function () {
+    createMidtransGateway();
+    $machine = createPaymentMachine();
+    $transaction = Transaction::create([
+        'machine_id' => $machine->id,
+        'external_id' => 'laundry-test-concurrent-webhook',
+        'provider' => 'midtrans',
+        'amount' => 5000,
+        'duration_minutes' => 30,
+        'purpose' => 'initial',
+        'status' => 'pending',
+    ]);
+    $payload = [
+        'order_id' => $transaction->external_id,
+        'status_code' => '200',
+        'gross_amount' => '5000.00',
+        'transaction_status' => 'settlement',
+        'fraud_status' => 'accept',
+    ];
+    $payload['signature_key'] = hash('sha512', 'laundry-test-concurrent-webhook2005000.00test-server-key');
+    $barrier = sys_get_temp_dir().'/laundry-webhook-concurrency-'.Str::uuid();
+    File::makeDirectory($barrier);
+    file_put_contents($barrier.'/payload', json_encode($payload, JSON_THROW_ON_ERROR));
+
+    DB::commit();
+
+    $database = config('database.connections.'.config('database.default'));
+    $environment = [
+        'APP_ENV' => 'testing',
+        'APP_KEY' => config('app.key'),
+        'DB_CONNECTION' => config('database.default'),
+        'DB_HOST' => $database['host'],
+        'DB_PORT' => (string) $database['port'],
+        'DB_DATABASE' => $database['database'],
+        'DB_USERNAME' => $database['username'],
+        'DB_PASSWORD' => $database['password'],
+        'DB_URL' => '',
+        'QUEUE_CONNECTION' => 'sync',
+        'CACHE_STORE' => 'array',
+        'SESSION_DRIVER' => 'array',
+    ];
+    $workerPath = base_path('tests/Support/concurrent_webhook_worker.php');
+    $processes = [
+        new Process([PHP_BINARY, $workerPath, $barrier, 'first'], base_path(), $environment),
+        new Process([PHP_BINARY, $workerPath, $barrier, 'second'], base_path(), $environment),
+    ];
+
+    try {
+        foreach ($processes as $process) {
+            $process->start();
+        }
+
+        $deadline = microtime(true) + 15;
+        while ((! is_file($barrier.'/ready-first') || ! is_file($barrier.'/ready-second')) && microtime(true) < $deadline) {
+            usleep(10000);
+        }
+        expect(is_file($barrier.'/ready-first') && is_file($barrier.'/ready-second'))->toBeTrue();
+        file_put_contents($barrier.'/start', 'start');
+
+        foreach ($processes as $process) {
+            $process->wait();
+            expect($process->isSuccessful())->toBeTrue($process->getErrorOutput());
+        }
+
+        expect(PaymentEvent::where('transaction_id', $transaction->id)->count())->toBe(1)
+            ->and(PaymentEvent::where('transaction_id', $transaction->id)->firstOrFail()->processed_at)->not->toBeNull()
+            ->and($transaction->fresh()->status)->toBe('paid');
+    } finally {
+        foreach ($processes as $process) {
+            if ($process->isRunning()) {
+                $process->stop(1);
+            }
+        }
+
+        DB::table('usage_sessions')->where('machine_id', $machine->id)->delete();
+        DB::table('payment_events')->where('transaction_id', $transaction->id)->delete();
+        DB::table('transactions')->where('id', $transaction->id)->delete();
+        DB::table('machines')->where('id', $machine->id)->delete();
+        DB::table('machine_categories')->where('id', $machine->category_id)->delete();
+        DB::table('payment_gateways')->where('provider', 'midtrans')->delete();
+        File::deleteDirectory($barrier);
+    }
 });

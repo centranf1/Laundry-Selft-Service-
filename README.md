@@ -4,7 +4,7 @@ Aplikasi manajemen laundry self-service berbasis Laravel dan MySQL. Pelanggan da
 
 ## Persyaratan
 
-- PHP 8.3+
+- PHP 8.4.1+
 - Composer
 - MySQL 8+
 - Node.js dan npm

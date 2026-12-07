@@ -1,29 +1,33 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Profile') }}
-        </h2>
-    </x-slot>
+    <div class="page-header">
+        <div>
+            <p class="page-kicker">AKUN ANDA</p>
+            <h1>Profil</h1>
+            <p>Kelola informasi akun dan keamanan akses dashboard.</p>
+        </div>
+    </div>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
+    <div class="row g-3">
+        <div class="col-xl-7">
+            <section class="card h-100">
+                <div class="card-body p-lg-4">
                     @include('profile.partials.update-profile-information-form')
                 </div>
-            </div>
-
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
+            </section>
+        </div>
+        <div class="col-xl-5">
+            <section class="card h-100">
+                <div class="card-body p-lg-4">
                     @include('profile.partials.update-password-form')
                 </div>
-            </div>
-
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
-                <div class="max-w-xl">
+            </section>
+        </div>
+        <div class="col-12">
+            <section class="card border-danger-subtle">
+                <div class="card-body p-lg-4">
                     @include('profile.partials.delete-user-form')
                 </div>
-            </div>
+            </section>
         </div>
     </div>
 </x-app-layout>

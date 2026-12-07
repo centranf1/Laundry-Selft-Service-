@@ -2,27 +2,50 @@
   color-scheme: light;
   --color-bg: #F5F5F7;
   --color-surface: #FFFFFF;
+  --color-surface-muted: #F0F0F2;
   --color-text: #1D1D1F;
   --color-text-secondary: #6E6E73;
+  --color-on-accent: #FFFFFF;
   --color-accent: #0071E3;
-  --color-success: #34C759;
-  --color-warning: #FF9F0A;
-  --color-danger: #FF3B30;
-  --color-border: rgba(0, 0, 0, 0.08);
+  --color-accent-soft: rgba(0, 113, 227, .1);
+  --color-success: #248A3D;
+  --color-success-soft: rgba(52, 199, 89, .12);
+  --color-warning: #9A6500;
+  --color-warning-soft: rgba(255, 159, 10, .14);
+  --color-danger: #D92D20;
+  --color-danger-soft: rgba(255, 59, 48, .1);
+  --color-border: rgba(0, 0, 0, .08);
+  --color-overlay: rgba(20, 20, 24, .38);
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 20px;
-  --shadow-card: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06);
+  --radius-xl: 28px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .06);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, .12);
   --font-stack: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
 
+  --bs-primary: var(--color-accent);
+  --bs-primary-rgb: 0, 113, 227;
+  --bs-success: var(--color-success);
+  --bs-success-rgb: 36, 138, 61;
+  --bs-warning: var(--color-warning);
+  --bs-warning-rgb: 154, 101, 0;
+  --bs-danger: var(--color-danger);
+  --bs-danger-rgb: 217, 45, 32;
   --bs-body-bg: var(--color-bg);
   --bs-body-color: var(--color-text);
   --bs-secondary-color: var(--color-text-secondary);
+  --bs-tertiary-bg: var(--color-surface-muted);
+  --bs-secondary-bg: var(--color-surface-muted);
   --bs-card-bg: var(--color-surface);
   --bs-card-color: var(--color-text);
   --bs-border-color: var(--color-border);
   --bs-link-color: var(--color-accent);
   --bs-link-hover-color: var(--color-accent);
+  --bs-border-radius: var(--radius-md);
+  --bs-border-radius-lg: var(--radius-lg);
+  --bs-border-radius-sm: var(--radius-sm);
+  --bs-font-sans-serif: var(--font-stack);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,18 +53,25 @@
     color-scheme: dark;
     --color-bg: #000000;
     --color-surface: #1C1C1E;
+    --color-surface-muted: #2C2C2E;
     --color-text: #F5F5F7;
     --color-text-secondary: #98989D;
-    --color-border: rgba(255,255,255,.1);
+    --color-on-accent: #FFFFFF;
+    --color-accent: #0A84FF;
+    --color-accent-soft: rgba(10, 132, 255, .18);
+    --color-success: #30D158;
+    --color-success-soft: rgba(48, 209, 88, .16);
+    --color-warning: #FFD60A;
+    --color-warning-soft: rgba(255, 214, 10, .16);
+    --color-danger: #FF453A;
+    --color-danger-soft: rgba(255, 69, 58, .16);
+    --color-border: rgba(255, 255, 255, .1);
+    --color-overlay: rgba(0, 0, 0, .66);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .16), 0 8px 24px rgba(0, 0, 0, .2);
+    --shadow-float: 0 12px 40px rgba(0, 0, 0, .4);
+    --bs-primary-rgb: 10, 132, 255;
+    --bs-success-rgb: 48, 209, 88;
+    --bs-warning-rgb: 255, 214, 10;
+    --bs-danger-rgb: 255, 69, 58;
   }
-
-  .navbar-toggler-icon {
-    filter: invert(1);
-  }
-}
-
-body {
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-stack);
 }

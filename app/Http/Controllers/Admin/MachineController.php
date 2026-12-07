@@ -20,6 +20,7 @@ class MachineController extends Controller
     {
         return view('admin.machines.index', [
             'categories' => MachineCategory::where('is_active', true)->orderBy('name')->get(),
+            'allCategories' => MachineCategory::orderBy('name')->get(),
         ]);
     }
 

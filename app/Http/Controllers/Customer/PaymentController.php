@@ -10,6 +10,10 @@ use App\Services\Payment\MidtransPaymentGateway;
 use App\Services\Payment\PaymentAmount;
 use App\Services\Payment\PaymentService;
 use App\Services\Session\PaymentSettlementService;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -47,10 +51,16 @@ class PaymentController extends Controller
     public function show(string $token, Transaction $transaction)
     {
         abort_unless($transaction->machine->qr_token === $token, 404);
+        $qrImageDataUri = null;
+        if ($transaction->qr_string) {
+            $writer = new Writer(new ImageRenderer(new RendererStyle(480), new SvgImageBackEnd));
+            $qrImageDataUri = 'data:image/svg+xml;base64,'.base64_encode($writer->writeString($transaction->qr_string));
+        }
 
         return view('customer.payment', [
             'transaction' => $transaction,
             'token' => $token,
+            'qrImageDataUri' => $qrImageDataUri,
         ]);
     }
 

@@ -37,28 +37,29 @@ class MidtransController extends Controller
         }
 
         $transaction = Transaction::where('external_id', $payload['order_id'])->first();
-        $eventId = implode(':', [
+        $eventId = hash('sha256', implode(':', [
             $payload['order_id'],
-            $payload['transaction_status'],
+            strtolower($payload['transaction_status']),
             $payload['status_code'],
             $payload['gross_amount'],
-        ]);
+        ]));
 
         DB::transaction(function () use ($payload, $transaction, $eventId) {
-            $event = PaymentEvent::firstOrCreate(
-                ['event_id' => $eventId],
-                [
-                    'transaction_id' => $transaction?->id,
-                    'provider' => 'midtrans',
-                    'status' => strtolower($payload['transaction_status']),
-                    'payload' => $payload,
-                ]
-            );
+            $created = PaymentEvent::query()->insertOrIgnore([
+                'event_id' => $eventId,
+                'transaction_id' => $transaction?->id,
+                'provider' => 'midtrans',
+                'status' => strtolower($payload['transaction_status']),
+                'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
 
-            if (! $event->wasRecentlyCreated) {
+            if (! $created) {
                 return;
             }
 
+            $event = PaymentEvent::where('event_id', $eventId)->lockForUpdate()->firstOrFail();
             ProcessPaymentWebhook::dispatch($event->id)->afterCommit();
         });
 
