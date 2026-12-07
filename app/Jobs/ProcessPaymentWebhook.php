@@ -46,7 +46,7 @@ class ProcessPaymentWebhook implements ShouldQueue
                 if ($transaction->status !== 'paid') {
                     $settlements->markPaid($transaction);
                 }
-            } elseif (in_array($status, ['expire', 'cancel', 'deny'], true)) {
+            } elseif ($transaction->status === 'pending' && in_array($status, ['expire', 'cancel', 'deny'], true)) {
                 $transaction->update(['status' => $status === 'deny' ? 'failed' : 'expired']);
             }
 

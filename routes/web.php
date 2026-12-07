@@ -1,14 +1,17 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceFunctionMapController;
 use App\Http\Controllers\Admin\MachineCategoryController;
 use App\Http\Controllers\Admin\MachineController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PricingRuleController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SmartConnectionController;
 use App\Http\Controllers\Admin\SmartDeviceController;
+use App\Http\Controllers\Admin\TransactionController;
 use App\Http\Controllers\Admin\UsageSessionController as AdminUsageSessionController;
 use App\Http\Controllers\Customer\MachineController as CustomerMachineController;
 use App\Http\Controllers\Customer\PaymentController;
@@ -21,9 +24,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', DashboardController::class)
+    ->middleware(['auth', 'verified', 'can:admin'])
+    ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -32,6 +35,9 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'can:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
+    Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
     Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
     Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit.index');
@@ -63,11 +69,19 @@ Route::middleware(['auth', 'verified', 'can:admin'])->prefix('admin')->name('adm
 });
 
 Route::get('/m/{token}', [CustomerMachineController::class, 'show'])->name('customer.machine.show');
-Route::get('/m/{token}/duration', [CustomerMachineController::class, 'calculateDuration'])->name('customer.machine.duration');
-Route::get('/m/{token}/session', [UsageSessionController::class, 'status'])->name('customer.machine.session');
-Route::post('/m/{token}/payment', [PaymentController::class, 'store'])->name('customer.payment.store');
+Route::get('/m/{token}/duration', [CustomerMachineController::class, 'calculateDuration'])
+    ->middleware('throttle:30,1')
+    ->name('customer.machine.duration');
+Route::get('/m/{token}/session', [UsageSessionController::class, 'status'])
+    ->middleware('throttle:30,1')
+    ->name('customer.machine.session');
+Route::post('/m/{token}/payment', [PaymentController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('customer.payment.store');
 Route::get('/m/{token}/payment/{transaction}', [PaymentController::class, 'show'])->name('customer.payment.show');
-Route::get('/m/{token}/payment/{transaction}/status', [PaymentController::class, 'status'])->name('customer.payment.status');
+Route::get('/m/{token}/payment/{transaction}/status', [PaymentController::class, 'status'])
+    ->middleware('throttle:30,1')
+    ->name('customer.payment.status');
 
 Route::post('/webhooks/midtrans', [MidtransController::class, 'store'])->name('webhooks.midtrans');
 

@@ -75,6 +75,29 @@ test('machine rule has priority over category and default rules', function () {
     expect($result['duration_minutes'])->toBe(60);
 });
 
+test('scope priority takes precedence over arbitrarily high rule priority', function () {
+    [$machine] = createPricingMachine();
+    PricingRule::create([
+        'minimum_amount' => 5000,
+        'maximum_amount' => 10000,
+        'duration_minutes' => 30,
+        'priority' => 500001,
+        'is_active' => true,
+    ]);
+    PricingRule::create([
+        'machine_id' => $machine->id,
+        'minimum_amount' => 5000,
+        'maximum_amount' => 10000,
+        'duration_minutes' => 60,
+        'priority' => 1,
+        'is_active' => true,
+    ]);
+
+    $result = app(PricingService::class)->calculate($machine, 5000);
+
+    expect($result['duration_minutes'])->toBe(60);
+});
+
 test('category rule applies when no machine rule exists', function () {
     [$machine, $category] = createPricingMachine();
     PricingRule::create([

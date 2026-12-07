@@ -123,12 +123,18 @@ test('paid extension updates active session using server time and version', func
 
     $extension = createPaidTransaction($machine, 'extension', 15);
     $extended = $sessions->applyPaidTransaction($extension);
+    $secondExtension = createPaidTransaction($machine, 'extension', 10);
+    $extendedAgain = $sessions->applyPaidTransaction($secondExtension);
+    $duplicateExtension = $sessions->applyPaidTransaction($secondExtension);
 
     expect($extended->id)->toBe($session->id)
-        ->and($extended->ends_at->toDateTimeString())->toBe('2026-12-07 10:45:00')
-        ->and($extended->duration_minutes)->toBe(45)
-        ->and($extended->version)->toBe(3)
-        ->and($extension->fresh()->usage_session_id)->toBe($session->id);
+        ->and($extendedAgain->ends_at->toDateTimeString())->toBe('2026-12-07 10:55:00')
+        ->and($extendedAgain->duration_minutes)->toBe(55)
+        ->and($extendedAgain->version)->toBe(4)
+        ->and($duplicateExtension->ends_at->toDateTimeString())->toBe('2026-12-07 10:55:00')
+        ->and($duplicateExtension->version)->toBe(4)
+        ->and($extension->fresh()->usage_session_id)->toBe($session->id)
+        ->and($secondExtension->fresh()->usage_session_id)->toBe($session->id);
 });
 
 test('expiry scheduler queues OFF and closes session only after device response', function () {

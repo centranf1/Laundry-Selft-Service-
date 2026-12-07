@@ -18,7 +18,7 @@ class MidtransPaymentGateway implements PaymentGateway
                 'Authorization' => 'Basic '.base64_encode($this->gateway->server_key.':'),
                 'Content-Type' => 'application/json',
             ])
-            ->post($this->chargeUrl(), [
+            ->post($this->baseUrl().'/v2/charge', [
                 'payment_type' => 'qris',
                 'transaction_details' => [
                     'order_id' => $payload['external_id'],
@@ -35,16 +35,12 @@ class MidtransPaymentGateway implements PaymentGateway
 
     public function getStatus(string $externalId): array
     {
-        $base = $this->gateway->environment === 'production'
-            ? 'https://api.midtrans.com'
-            : 'https://api.sandbox.midtrans.com';
-
         $response = Http::acceptJson()
             ->withHeaders([
                 'Authorization' => 'Basic '.base64_encode($this->gateway->server_key.':'),
                 'Content-Type' => 'application/json',
             ])
-            ->get($base.'/v2/'.rawurlencode($externalId).'/status');
+            ->get($this->baseUrl().'/v2/'.rawurlencode($externalId).'/status');
 
         if (! $response->successful()) {
             throw new RuntimeException('Midtrans gagal mengambil status transaksi.');
@@ -69,12 +65,13 @@ class MidtransPaymentGateway implements PaymentGateway
         return hash_equals($signature, (string) $payload['signature_key']);
     }
 
-    private function chargeUrl(): string
+    private function baseUrl(): string
     {
-        $base = $this->gateway->environment === 'production'
-            ? 'https://api.midtrans.com'
-            : 'https://api.sandbox.midtrans.com';
+        $baseUrl = config('services.midtrans.urls.'.$this->gateway->environment);
+        if (! is_string($baseUrl) || $baseUrl === '') {
+            throw new RuntimeException('Endpoint Midtrans belum dikonfigurasi.');
+        }
 
-        return $base.'/v2/charge';
+        return rtrim($baseUrl, '/');
     }
 }

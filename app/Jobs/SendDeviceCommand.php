@@ -15,11 +15,15 @@ class SendDeviceCommand implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 5;
+    public int $tries;
 
-    public array $backoff = [30, 60, 120, 300];
+    public array $backoff;
 
-    public function __construct(private readonly int $commandId) {}
+    public function __construct(private readonly int $commandId)
+    {
+        $this->tries = config('devices.command_max_attempts');
+        $this->backoff = config('devices.command_backoff_seconds');
+    }
 
     public function handle(): void
     {
@@ -66,7 +70,7 @@ class SendDeviceCommand implements ShouldQueue
                     'last_seen_at' => now(),
                 ]);
 
-                $session = $locked->usageSession;
+                $session = $locked->usageSession()->lockForUpdate()->first();
                 if (! $session) {
                     return;
                 }
@@ -107,8 +111,10 @@ class SendDeviceCommand implements ShouldQueue
                 ]);
                 SmartDevice::whereKey($device->id)->update(['connectivity_status' => 'offline']);
 
-                if ($isFinalAttempt && $locked->usageSession) {
-                    $session = $locked->usageSession;
+                $session = $isFinalAttempt
+                    ? $locked->usageSession()->lockForUpdate()->first()
+                    : null;
+                if ($session) {
                     $session->update([
                         'status' => $command->action === 'on' ? 'activation_failed' : 'device_error',
                         'ended_at' => now(),

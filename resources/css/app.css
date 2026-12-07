@@ -1,3 +1,11 @@
 @import 'bootstrap/dist/css/bootstrap.min.css';
 @import 'bootstrap-icons/font/bootstrap-icons.css';
 @import './tokens.css';
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.report-chart {
+  min-height: 18rem;
+}

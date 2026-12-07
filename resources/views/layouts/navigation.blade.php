@@ -19,6 +19,8 @@
                     <li class="nav-item"><a class="nav-link" href="{{ route('admin.smart-connections.index') }}">Koneksi Tuya</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('admin.smart-devices.index') }}">Smart Plug</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('admin.usage-sessions.index') }}">Sesi</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ route('admin.transactions.index') }}">Transaksi</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ route('admin.reports.index') }}">Laporan</a></li>
                 @endcan
             </ul>
             <form method="POST" action="{{ route('logout') }}">

@@ -13,6 +13,7 @@ use App\Services\Session\PaymentSettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
+use RuntimeException;
 
 class PaymentController extends Controller
 {
@@ -62,24 +63,30 @@ class PaymentController extends Controller
             return response()->json(['status' => $transaction->status], 503);
         }
 
+        $adapter = new MidtransPaymentGateway($gateway);
         try {
-            $adapter = new MidtransPaymentGateway($gateway);
             $status = $adapter->getStatus($transaction->external_id);
+        } catch (RuntimeException $exception) {
+            report($exception);
 
-            if ($adapter->verifyNotification($status)
-                && PaymentAmount::matches($transaction->amount, $status['gross_amount'] ?? null)
-                && strtolower($status['transaction_status']) === 'settlement'
-                && ($status['fraud_status'] ?? 'accept') === 'accept') {
-                $settlements->markPaid($transaction);
-            } elseif (in_array(strtolower($status['transaction_status'] ?? ''), ['expire', 'cancel', 'deny'], true)) {
-                $transaction->update([
-                    'status' => strtolower($status['transaction_status']) === 'deny'
-                        ? 'failed'
-                        : 'expired',
-                ]);
-            }
-        } catch (\Throwable) {
-            return response()->json(['status' => $transaction->status]);
+            return response()->json([
+                'status' => $transaction->status,
+                'error' => 'Status pembayaran belum dapat diperiksa.',
+            ], 503);
+        }
+
+        if ($adapter->verifyNotification($status)
+            && PaymentAmount::matches($transaction->amount, $status['gross_amount'] ?? null)
+            && strtolower($status['transaction_status']) === 'settlement'
+            && ($status['fraud_status'] ?? 'accept') === 'accept') {
+            $settlements->markPaid($transaction);
+        } elseif ($transaction->status === 'pending'
+            && in_array(strtolower($status['transaction_status'] ?? ''), ['expire', 'cancel', 'deny'], true)) {
+            $transaction->update([
+                'status' => strtolower($status['transaction_status']) === 'deny'
+                    ? 'failed'
+                    : 'expired',
+            ]);
         }
 
         return response()->json(['status' => $transaction->fresh()->status]);

@@ -24,23 +24,35 @@
     <script>
         const statusUrl = @js(route('customer.payment.status', ['token' => $token, 'transaction' => $transaction]));
         const statusElement = document.querySelector('#payment-status');
-        const timer = window.setInterval(async () => {
-            const response = await fetch(statusUrl, { headers: { Accept: 'application/json' } });
-            if (!response.ok) return;
-            const data = await response.json();
-            if (data.status === 'paid') {
-                statusElement.className = 'alert alert-success mt-3';
-                statusElement.textContent = 'Pembayaran berhasil · menyiapkan sesi';
-                window.clearInterval(timer);
-                window.setTimeout(() => {
-                    window.location.href = @js(route('customer.machine.show', ['token' => $token]));
-                }, 1500);
-            } else if (['expired', 'failed', 'cancel'].includes(data.status)) {
-                statusElement.className = 'alert alert-danger mt-3';
-                statusElement.textContent = 'Pembayaran tidak berhasil';
-                window.clearInterval(timer);
+        const checkPayment = async () => {
+            try {
+                const response = await fetch(statusUrl, { headers: { Accept: 'application/json' } });
+                if (!response.ok) {
+                    statusElement.className = 'alert alert-warning mt-3';
+                    statusElement.textContent = 'Status pembayaran belum dapat diperiksa. Akan dicoba kembali.';
+                    return;
+                }
+
+                const data = await response.json();
+                if (data.status === 'paid') {
+                    statusElement.className = 'alert alert-success mt-3';
+                    statusElement.textContent = 'Pembayaran berhasil · menyiapkan sesi';
+                    window.clearInterval(timer);
+                    window.setTimeout(() => {
+                        window.location.href = @js(route('customer.machine.show', ['token' => $token]));
+                    }, 1500);
+                } else if (['expired', 'failed', 'cancel'].includes(data.status)) {
+                    statusElement.className = 'alert alert-danger mt-3';
+                    statusElement.textContent = 'Pembayaran tidak berhasil';
+                    window.clearInterval(timer);
+                }
+            } catch {
+                statusElement.className = 'alert alert-warning mt-3';
+                statusElement.textContent = 'Koneksi status pembayaran terganggu. Akan dicoba kembali.';
             }
-        }, 5000);
+        };
+        const timer = window.setInterval(checkPayment, 5000);
+        checkPayment();
     </script>
 </body>
 </html>

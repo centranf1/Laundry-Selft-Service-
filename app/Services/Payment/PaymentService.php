@@ -50,7 +50,7 @@ class PaymentService
         $transaction->update([
             'qr_string' => $charge['qr_string'] ?? null,
             'qr_url' => $qrUrl,
-            'expires_at' => now()->addMinutes(15),
+            'expires_at' => now()->addMinutes(config('services.midtrans.transaction_expiry_minutes')),
         ]);
 
         return $transaction->fresh();

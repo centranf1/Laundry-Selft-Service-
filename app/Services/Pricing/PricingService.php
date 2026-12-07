@@ -37,12 +37,13 @@ class PricingService
             ->where('minimum_amount', '<=', $roundedAmount)
             ->where('maximum_amount', '>=', $roundedAmount)
             ->get()
-            ->sortByDesc(function (PricingRule $rule) use ($machine) {
-                $scopePriority = $rule->machine_id === $machine->id
-                    ? 300
-                    : ($rule->category_id === $machine->category_id ? 200 : 100);
+            ->sort(function (PricingRule $left, PricingRule $right) use ($machine) {
+                $scope = fn (PricingRule $rule): int => $rule->machine_id === $machine->id
+                    ? 3
+                    : ($rule->category_id === $machine->category_id ? 2 : 1);
+                $scopeOrder = $scope($right) <=> $scope($left);
 
-                return ($scopePriority * 100000) + $rule->priority;
+                return $scopeOrder !== 0 ? $scopeOrder : $right->priority <=> $left->priority;
             })
             ->values();
 

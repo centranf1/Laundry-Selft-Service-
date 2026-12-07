@@ -19,6 +19,7 @@
 - Database memiliki backup terjadwal; akun DB memakai hak minimum.
 - Queue worker restart otomatis dan scheduler aktif.
 - Kredensial provider dikelola dari dashboard dan dienkripsi di database.
+- Tinjau role akun yang sudah ada setelah migrasi; hanya operator tepercaya yang boleh memiliki role admin.
 - Uji pembayaran dan webhook di sandbox sebelum menerima transaksi nyata.
 - Integrasi Tuya belum siap untuk kendali nyata sampai endpoint wilayah dan kredensial Cloud resmi diverifikasi.
 - Uji alur QR → pembayaran → aktivasi → tambah waktu → ekspirasi pada perangkat sandbox sebelum go-live.

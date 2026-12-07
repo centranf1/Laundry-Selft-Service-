@@ -59,7 +59,7 @@ class MidtransController extends Controller
                 return;
             }
 
-            ProcessPaymentWebhook::dispatch($event->id);
+            ProcessPaymentWebhook::dispatch($event->id)->afterCommit();
         });
 
         return response()->json(['status' => 'ok']);

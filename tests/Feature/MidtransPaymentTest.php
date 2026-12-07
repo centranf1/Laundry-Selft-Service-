@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ProcessPaymentWebhook;
 use App\Models\Machine;
 use App\Models\MachineCategory;
 use App\Models\PaymentEvent;
@@ -7,6 +8,7 @@ use App\Models\PaymentGateway;
 use App\Models\PricingRule;
 use App\Models\Setting;
 use App\Models\Transaction;
+use App\Services\Session\PaymentSettlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 
@@ -35,6 +37,11 @@ function createPaymentMachine(): Machine
         'status' => 'available',
         'is_active' => true,
     ]);
+}
+
+function processPaymentEvent(PaymentEvent $event): void
+{
+    (new ProcessPaymentWebhook($event->id))->handle(app(PaymentSettlementService::class));
 }
 
 test('customer can create a pending QRIS transaction', function () {
@@ -96,10 +103,14 @@ test('signed Midtrans webhook marks transaction paid once and duplicate is dedup
     ];
 
     $this->postJson(route('webhooks.midtrans'), $payload)->assertOk();
+    $event = PaymentEvent::firstOrFail();
+    processPaymentEvent($event);
     $this->postJson(route('webhooks.midtrans'), $payload)->assertOk();
+    processPaymentEvent($event->fresh());
 
     expect(PaymentEvent::count())->toBe(1);
-    expect($transaction->fresh()->status)->toBe('paid');
+    expect($transaction->fresh()->status)->toBe('paid')
+        ->and($event->fresh()->processed_at)->not->toBeNull();
 });
 
 test('invalid signature is rejected', function () {
@@ -148,6 +159,7 @@ test('expired notification changes transaction to expired', function () {
     $payload['signature_key'] = hash('sha512', 'laundry-test-expired2025000.00test-server-key');
 
     $this->postJson(route('webhooks.midtrans'), $payload)->assertOk();
+    processPaymentEvent(PaymentEvent::firstOrFail());
 
     expect($transaction->fresh()->status)->toBe('expired');
 });
@@ -175,6 +187,118 @@ test('notification with mismatched gross amount does not mark transaction paid',
     $payload['signature_key'] = hash('sha512', 'laundry-test-mismatch2005000.01test-server-key');
 
     $this->postJson(route('webhooks.midtrans'), $payload)->assertOk();
+    processPaymentEvent(PaymentEvent::firstOrFail());
 
     expect($transaction->fresh()->status)->toBe('pending');
+});
+
+test('a late expiry event cannot reverse a paid transaction', function () {
+    createMidtransGateway();
+    $machine = createPaymentMachine();
+    $transaction = Transaction::create([
+        'machine_id' => $machine->id,
+        'external_id' => 'laundry-test-late-expiry',
+        'provider' => 'midtrans',
+        'amount' => 5000,
+        'duration_minutes' => 30,
+        'purpose' => 'initial',
+        'status' => 'pending',
+    ]);
+
+    $paidPayload = [
+        'order_id' => $transaction->external_id,
+        'status_code' => '200',
+        'gross_amount' => '5000.00',
+        'transaction_status' => 'settlement',
+        'fraud_status' => 'accept',
+    ];
+    $paidPayload['signature_key'] = hash('sha512', 'laundry-test-late-expiry2005000.00test-server-key');
+    $this->postJson(route('webhooks.midtrans'), $paidPayload)->assertOk();
+    processPaymentEvent(PaymentEvent::latest('id')->firstOrFail());
+
+    $expiredPayload = [
+        'order_id' => $transaction->external_id,
+        'status_code' => '202',
+        'gross_amount' => '5000.00',
+        'transaction_status' => 'expire',
+        'fraud_status' => 'accept',
+    ];
+    $expiredPayload['signature_key'] = hash('sha512', 'laundry-test-late-expiry2025000.00test-server-key');
+    $this->postJson(route('webhooks.midtrans'), $expiredPayload)->assertOk();
+    processPaymentEvent(PaymentEvent::latest('id')->firstOrFail());
+
+    expect($transaction->fresh()->status)->toBe('paid');
+});
+
+test('payment status endpoint surfaces gateway failures for retry', function () {
+    createMidtransGateway();
+    $machine = createPaymentMachine();
+    $transaction = Transaction::create([
+        'machine_id' => $machine->id,
+        'external_id' => 'laundry-test-status-error',
+        'provider' => 'midtrans',
+        'amount' => 5000,
+        'duration_minutes' => 30,
+        'purpose' => 'initial',
+        'status' => 'pending',
+    ]);
+
+    Http::fake([
+        'https://api.sandbox.midtrans.com/v2/laundry-test-status-error/status' => Http::response([], 503),
+    ]);
+
+    $this->getJson(route('customer.payment.status', [
+        'token' => $machine->qr_token,
+        'transaction' => $transaction,
+    ]))
+        ->assertStatus(503)
+        ->assertJson([
+            'status' => 'pending',
+            'error' => 'Status pembayaran belum dapat diperiksa.',
+        ]);
+});
+
+test('payment status polling cannot expire a transaction that is already paid', function () {
+    createMidtransGateway();
+    $machine = createPaymentMachine();
+    $transaction = Transaction::create([
+        'machine_id' => $machine->id,
+        'external_id' => 'laundry-test-paid-status',
+        'provider' => 'midtrans',
+        'amount' => 5000,
+        'duration_minutes' => 30,
+        'purpose' => 'initial',
+        'status' => 'paid',
+        'paid_at' => now(),
+    ]);
+    $status = [
+        'order_id' => $transaction->external_id,
+        'status_code' => '202',
+        'gross_amount' => '5000.00',
+        'transaction_status' => 'expire',
+        'signature_key' => hash('sha512', 'laundry-test-paid-status2025000.00test-server-key'),
+    ];
+
+    Http::fake([
+        'https://api.sandbox.midtrans.com/v2/laundry-test-paid-status/status' => Http::response($status),
+    ]);
+
+    $this->getJson(route('customer.payment.status', [
+        'token' => $machine->qr_token,
+        'transaction' => $transaction,
+    ]))->assertOk()->assertJson(['status' => 'paid']);
+
+    expect($transaction->fresh()->status)->toBe('paid');
+});
+
+test('payment creation endpoint applies a per-client rate limit', function () {
+    $machine = createPaymentMachine();
+
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        $this->postJson(route('customer.payment.store', ['token' => $machine->qr_token]), [])
+            ->assertUnprocessable();
+    }
+
+    $this->postJson(route('customer.payment.store', ['token' => $machine->qr_token]), [])
+        ->assertTooManyRequests();
 });

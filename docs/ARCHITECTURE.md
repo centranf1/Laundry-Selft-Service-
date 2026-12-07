@@ -22,6 +22,10 @@ Provider pembayaran dan perangkat dipisahkan lewat kontrak adapter agar logika b
 
 Satu mesin hanya memiliki satu Smart Plug melalui unique foreign key. Status konektivitas dan status daya berbeda. Sesi baru tetap `pending_activation` sampai perintah ON berhasil; jika perangkat gagal, sesi menampilkan status kegagalan dan tidak dianggap aktif.
 
+## Pelaporan
+
+Pendapatan dan jumlah transaksi pada dashboard serta laporan dihitung dari transaksi berstatus dibayar dalam rentang `paid_at` yang dipilih. Rekap harian dan ekspor CSV memakai agregasi yang sama. Daftar transaksi terpisah memakai rentang waktu pembuatan transaksi agar transaksi yang belum dibayar tetap dapat dicari.
+
 ## Integrasi
 
 - Midtrans memakai sandbox/production endpoint resmi dan kredensial yang disimpan terenkripsi.

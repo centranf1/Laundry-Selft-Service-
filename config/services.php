@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'midtrans' => [
+        'urls' => [
+            'sandbox' => env('MIDTRANS_SANDBOX_URL', 'https://api.sandbox.midtrans.com'),
+            'production' => env('MIDTRANS_PRODUCTION_URL', 'https://api.midtrans.com'),
+        ],
+        'transaction_expiry_minutes' => (int) env('MIDTRANS_TRANSACTION_EXPIRY_MINUTES', 15),
+    ],
+
 ];
