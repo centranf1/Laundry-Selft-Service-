@@ -1,6 +1,5 @@
 <?php
 
-use App\Jobs\SendDeviceCommand;
 use App\Models\Machine;
 use App\Models\Transaction;
 use App\Services\Device\TuyaCloudController;
